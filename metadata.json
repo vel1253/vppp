@@ -1,0 +1,6 @@
+{
+  "name": "NovaTV",
+  "description": "An Android TV and large-screen streaming hub featuring 10-foot UI design, D-pad remote focus navigation, interactive featured carousels, live channels, and real video playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

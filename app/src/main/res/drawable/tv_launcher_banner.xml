@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#1A103C"
+                android:startColor="#0B0F19"
+                android:type="linear"
+                android:endX="320"
+                android:endY="180"
+                android:startX="0"
+                android:startY="0" />
+        </aapt:attr>
+    </path>
+    <!-- Glowing TV Screen Accent -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M56,48h112c6.6,0 12,5.4 12,12v60c0,6.6 -5.4,12 -12,12H56c-6.6,0 -12,-5.4 -12,-12V60C44,53.4 49.4,48 56,48z"
+        android:strokeWidth="4"
+        android:strokeColor="#7C4DFF" />
+    <!-- Inner Play Triangle -->
+    <path
+        android:fillColor="#0B0F19"
+        android:pathData="M98,68l34,22l-34,22z" />
+    <!-- TV Stand -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M88,136h48v6h-48z" />
+    <!-- Accent Rings -->
+    <path
+        android:fillColor="#3300E5FF"
+        android:pathData="M240,90m-45,0a45,45 0,1 1,90 0a45,45 0,1 1,-90 0" />
+    <path
+        android:fillColor="#667C4DFF"
+        android:pathData="M240,90m-25,0a25,25 0,1 1,50 0a25,25 0,1 1,-50 0" />
+</vector>
