@@ -5,75 +5,96 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.tvDataStore by preferencesDataStore(name = "nova_tv_preferences")
+private val Context.tvDataStore by preferencesDataStore(name = "nova_tv_launcher_prefs")
 
 data class TvUserSettings(
-    val watchlistIds: Set<String> = setOf("cyber_odyssey", "emerald_wilds"),
-    val playbackPositionsMs: Map<String, Long> = mapOf("solaris_prime" to 145_000L),
-    val showRemoteSimulator: Boolean = true,
+    val pinnedPackageNames: List<String> = emptyList(),
+    val gridColumns: Int = 5,
+    val sortAlphabetical: Boolean = true,
+    val showAppLabels: Boolean = true,
+    val showRemoteSimulator: Boolean = false,
     val ambientGlowEnabled: Boolean = true,
-    val autoPlayNextTrail: Boolean = true,
-    val preferredQuality: String = "4K HDR10+",
-    val audioOutputMode: String = "Dolby Atmos Pass-Through",
-    val overscanSafeAreaDp: Int = 24
+    val backdropThemeIndex: Int = 0
 )
 
 class TvPreferencesStore(private val context: Context) {
 
     private object Keys {
-        val WATCHLIST = stringSetPreferencesKey("watchlist_ids")
-        val PLAYBACK_POSITIONS = stringPreferencesKey("playback_positions_encoded")
+        val PINNED_ORDERED = stringPreferencesKey("pinned_packages_ordered")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val SORT_ALPHABETICAL = booleanPreferencesKey("sort_alphabetical")
+        val SHOW_APP_LABELS = booleanPreferencesKey("show_app_labels")
         val SHOW_REMOTE_SIMULATOR = booleanPreferencesKey("show_remote_simulator")
         val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow_enabled")
-        val AUTO_PLAY_TRAILER = booleanPreferencesKey("auto_play_trailer")
-        val PREFERRED_QUALITY = stringPreferencesKey("preferred_quality")
-        val AUDIO_OUTPUT = stringPreferencesKey("audio_output_mode")
-        val OVERSCAN_DP = intPreferencesKey("overscan_safe_area_dp")
+        val BACKDROP_THEME_INDEX = intPreferencesKey("backdrop_theme_index")
     }
 
     val userSettingsFlow: Flow<TvUserSettings> = context.tvDataStore.data.map { prefs ->
-        val defaultWatchlist = setOf("cyber_odyssey", "emerald_wilds")
-        val watchlist = prefs[Keys.WATCHLIST] ?: defaultWatchlist
-        val encodedPositions = prefs[Keys.PLAYBACK_POSITIONS] ?: "solaris_prime:145000"
-        val positionsMap = decodePositions(encodedPositions)
+        val rawPinned = prefs[Keys.PINNED_ORDERED].orEmpty()
+        val pinnedList = if (rawPinned.isBlank()) {
+            emptyList()
+        } else {
+            rawPinned.split("|").filter { it.isNotBlank() }
+        }
 
         TvUserSettings(
-            watchlistIds = watchlist,
-            playbackPositionsMs = positionsMap,
-            showRemoteSimulator = prefs[Keys.SHOW_REMOTE_SIMULATOR] ?: true,
+            pinnedPackageNames = pinnedList,
+            gridColumns = (prefs[Keys.GRID_COLUMNS] ?: 5).coerceIn(3, 6),
+            sortAlphabetical = prefs[Keys.SORT_ALPHABETICAL] ?: true,
+            showAppLabels = prefs[Keys.SHOW_APP_LABELS] ?: true,
+            showRemoteSimulator = prefs[Keys.SHOW_REMOTE_SIMULATOR] ?: false,
             ambientGlowEnabled = prefs[Keys.AMBIENT_GLOW] ?: true,
-            autoPlayNextTrail = prefs[Keys.AUTO_PLAY_TRAILER] ?: true,
-            preferredQuality = prefs[Keys.PREFERRED_QUALITY] ?: "4K HDR10+",
-            audioOutputMode = prefs[Keys.AUDIO_OUTPUT] ?: "Dolby Atmos Pass-Through",
-            overscanSafeAreaDp = prefs[Keys.OVERSCAN_DP] ?: 24
+            backdropThemeIndex = (prefs[Keys.BACKDROP_THEME_INDEX] ?: 0)
+                .coerceIn(0, GlassThemeCatalog.themes.lastIndex)
         )
     }
 
-    suspend fun toggleWatchlist(mediaId: String) {
+    suspend fun togglePinnedApp(packageName: String) {
         context.tvDataStore.edit { prefs ->
-            val current = prefs[Keys.WATCHLIST] ?: setOf("cyber_odyssey", "emerald_wilds")
-            prefs[Keys.WATCHLIST] = if (current.contains(mediaId)) {
-                current - mediaId
+            val current = decodeList(prefs[Keys.PINNED_ORDERED])
+            val updated = if (current.contains(packageName)) {
+                current - packageName
             } else {
-                current + mediaId
+                current + packageName
+            }
+            prefs[Keys.PINNED_ORDERED] = updated.joinToString("|")
+        }
+    }
+
+    suspend fun movePinnedApp(packageName: String, delta: Int) {
+        context.tvDataStore.edit { prefs ->
+            val current = decodeList(prefs[Keys.PINNED_ORDERED]).toMutableList()
+            val index = current.indexOf(packageName)
+            if (index >= 0) {
+                val targetIndex = (index + delta).coerceIn(0, current.lastIndex)
+                if (targetIndex != index) {
+                    val item = current.removeAt(index)
+                    current.add(targetIndex, item)
+                    prefs[Keys.PINNED_ORDERED] = current.joinToString("|")
+                }
             }
         }
     }
 
-    suspend fun savePlaybackPosition(mediaId: String, positionMs: Long) {
+    suspend fun setGridColumns(columns: Int) {
         context.tvDataStore.edit { prefs ->
-            val currentMap = decodePositions(prefs[Keys.PLAYBACK_POSITIONS] ?: "").toMutableMap()
-            if (positionMs > 3_000L) {
-                currentMap[mediaId] = positionMs
-            } else {
-                currentMap.remove(mediaId)
-            }
-            prefs[Keys.PLAYBACK_POSITIONS] = encodePositions(currentMap)
+            prefs[Keys.GRID_COLUMNS] = columns.coerceIn(3, 6)
+        }
+    }
+
+    suspend fun setSortAlphabetical(alphabetical: Boolean) {
+        context.tvDataStore.edit { prefs ->
+            prefs[Keys.SORT_ALPHABETICAL] = alphabetical
+        }
+    }
+
+    suspend fun setShowAppLabels(show: Boolean) {
+        context.tvDataStore.edit { prefs ->
+            prefs[Keys.SHOW_APP_LABELS] = show
         }
     }
 
@@ -89,31 +110,14 @@ class TvPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun setPreferredQuality(quality: String) {
+    suspend fun setBackdropThemeIndex(index: Int) {
         context.tvDataStore.edit { prefs ->
-            prefs[Keys.PREFERRED_QUALITY] = quality
+            prefs[Keys.BACKDROP_THEME_INDEX] = index.coerceIn(0, GlassThemeCatalog.themes.lastIndex)
         }
     }
 
-    suspend fun setAudioOutputMode(mode: String) {
-        context.tvDataStore.edit { prefs ->
-            prefs[Keys.AUDIO_OUTPUT] = mode
-        }
-    }
-
-    private fun decodePositions(raw: String): Map<String, Long> {
-        if (raw.isBlank()) return emptyMap()
-        return raw.split(";").mapNotNull { entry ->
-            val parts = entry.split(":")
-            if (parts.size == 2) {
-                val id = parts[0]
-                val ms = parts[1].toLongOrNull()
-                if (id.isNotBlank() && ms != null) id to ms else null
-            } else null
-        }.toMap()
-    }
-
-    private fun encodePositions(map: Map<String, Long>): String {
-        return map.entries.joinToString(";") { "${it.key}:${it.value}" }
+    private fun decodeList(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split("|").filter { it.isNotBlank() }
     }
 }

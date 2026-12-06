@@ -1,18 +1,11 @@
 <resources>
     <string name="app_name">NovaTV</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_movies">Movies</string>
-    <string name="nav_live_tv">Live TV</string>
-    <string name="nav_watchlist">Watchlist</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_gemini_ai">Gemini AI</string>
     <string name="nav_search">Search</string>
     <string name="nav_settings">Settings</string>
-    <string name="action_watch_now">Watch Now</string>
-    <string name="action_resume">Resume Playback</string>
-    <string name="action_add_watchlist">Add to Watchlist</string>
-    <string name="action_in_watchlist">In Watchlist</string>
-    <string name="action_more_info">More Info</string>
-    <string name="dpad_controls_title">TV Remote Simulator</string>
-    <string name="search_hint">Search movies, sci-fi, live channels, directors...</string>
-    <string name="empty_watchlist_title">Your Watchlist is Empty</string>
-    <string name="empty_watchlist_subtitle">Use the D-Pad or touch to select any movie and press "+ Watchlist" to save it for movie night.</string>
+    <string name="search_apps_hint">Search installed apps...</string>
+    <string name="empty_favorites_title">No Pinned Apps Yet</string>
+    <string name="empty_favorites_subtitle">Tap the pin icon on any installed app to keep it aligned in your top Favorites dock.</string>
 </resources>

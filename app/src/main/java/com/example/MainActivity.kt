@@ -5,10 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -30,25 +26,28 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ai.configureAppCheck
 import com.example.data.TvNavSection
 import com.example.ui.NovaTvUiState
 import com.example.ui.NovaTvViewModel
-import com.example.ui.TvScreenDestination
+import com.example.ui.components.LiquidGlassAuroraBackdrop
 import com.example.ui.components.TvRemoteSimulatorDock
 import com.example.ui.components.TvSidebarRail
-import com.example.ui.screens.TvHomeBrowseScreen
-import com.example.ui.screens.TvLiveChannelsScreen
-import com.example.ui.screens.TvMediaDetailsScreen
-import com.example.ui.screens.TvSearchAndCatalogScreen
-import com.example.ui.screens.TvSettingsScreen
-import com.example.ui.screens.TvVideoPlayerScreen
-import com.example.ui.screens.TvWatchlistScreen
+import com.example.ui.screens.TvAppsLauncherHomeScreen
+import com.example.ui.screens.TvFavoritesAlignedScreen
+import com.example.ui.screens.TvGeminiAssistantScreen
+import com.example.ui.screens.TvLauncherSettingsScreen
+import com.example.ui.screens.TvSearchAppsScreen
+import com.example.ui.screens.TvTopGlassHeaderBar
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.theme.TvBackgroundDark
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // STEP 1: Configure Firebase App Check with launch intent BEFORE UI, ViewModels, or Firebase operations
+        configureAppCheck(this, intent)
+
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
@@ -64,36 +63,16 @@ fun NovaTvApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    BackHandler(
-        enabled = uiState.currentDestination !is TvScreenDestination.Browse ||
-            uiState.selectedSection != TvNavSection.HOME
-    ) {
+    BackHandler(enabled = uiState.selectedSection != TvNavSection.APPS) {
         viewModel.navigateBack()
     }
 
-    val ambientAccentColor by animateColorAsState(
-        targetValue = if (uiState.userSettings.ambientGlowEnabled) {
-            uiState.focusedPreviewItem.accentColor.copy(alpha = 0.16f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 550),
-        label = "ambient_tv_glow"
-    )
+    val backdropTheme = uiState.activeBackdropTheme
+    val activeAccent = uiState.focusedApp?.accentColor ?: backdropTheme.accentColor
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(TvBackgroundDark)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        ambientAccentColor,
-                        TvBackgroundDark
-                    ),
-                    radius = 1400f
-                )
-            )
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Back) {
                     viewModel.navigateBack()
@@ -103,178 +82,127 @@ fun NovaTvApp(
             }
             .testTag("nova_tv_root")
     ) {
-        when (val destination = uiState.currentDestination) {
-            is TvScreenDestination.VideoPlayer -> {
-                TvVideoPlayerScreen(
-                    playerDest = destination,
-                    onBack = { finalPosMs ->
-                        if (!destination.isLiveStream) {
-                            viewModel.savePlaybackPosition(destination.mediaId, finalPosMs)
-                        }
-                        viewModel.navigateBack()
-                    }
-                )
-            }
+        // Full-Screen Frosted Liquid Glass Aurora Backdrop
+        LiquidGlassAuroraBackdrop(
+            artworkRes = backdropTheme.artworkRes,
+            accentColor = activeAccent,
+            ambientGlowEnabled = uiState.userSettings.ambientGlowEnabled
+        )
 
-            is TvScreenDestination.Details -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                ) {
-                    TvSidebarRail(
-                        selectedSection = uiState.selectedSection,
-                        watchlistCount = uiState.userSettings.watchlistIds.size,
-                        onSelectSection = viewModel::selectNavSection
-                    )
-                    TvMediaDetailsScreen(
-                        mediaItem = destination.mediaItem,
-                        isInWatchlist = uiState.userSettings.watchlistIds.contains(destination.mediaItem.id),
-                        savedPositionMs = uiState.userSettings.playbackPositionsMs[destination.mediaItem.id] ?: 0L,
-                        watchlistIds = uiState.userSettings.watchlistIds,
-                        onBack = { viewModel.navigateBack() },
-                        onPlayNow = { resume ->
-                            viewModel.playMedia(destination.mediaItem, resumeFromSaved = resume)
-                        },
-                        onToggleWatchlist = {
-                            viewModel.toggleWatchlist(destination.mediaItem.id)
-                        },
-                        onSelectRelatedItem = { related ->
-                            viewModel.openMediaDetails(related)
-                        },
-                        onFocusItem = viewModel::onMediaItemFocused,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            is TvScreenDestination.Browse -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                ) {
-                    TvSidebarRail(
-                        selectedSection = uiState.selectedSection,
-                        watchlistCount = uiState.userSettings.watchlistIds.size,
-                        onSelectSection = viewModel::selectNavSection
-                    )
-
-                    Box(modifier = Modifier.weight(1f)) {
-                        TvSectionContent(
-                            uiState = uiState,
-                            viewModel = viewModel
-                        )
-                    }
-                }
-            }
-        }
-
-        // Interactive TV D-Pad Remote Control Simulator Dock (allows full D-Pad testing on touch screens & emulators)
-        if (uiState.currentDestination !is TvScreenDestination.VideoPlayer) {
-            TvRemoteSimulatorDock(
-                isVisible = uiState.userSettings.showRemoteSimulator,
-                onToggleVisibility = {
-                    viewModel.setShowRemoteSimulator(!uiState.userSettings.showRemoteSimulator)
-                },
-                onOkPressed = {
-                    when (val dest = uiState.currentDestination) {
-                        is TvScreenDestination.Browse -> {
-                            if (uiState.selectedSection == TvNavSection.LIVE_TV) {
-                                viewModel.playLiveChannel(uiState.selectedLiveChannel)
-                            } else {
-                                viewModel.openMediaDetails(uiState.focusedPreviewItem)
-                            }
-                        }
-                        is TvScreenDestination.Details -> {
-                            viewModel.playMedia(dest.mediaItem, resumeFromSaved = true)
-                        }
-                        is TvScreenDestination.VideoPlayer -> Unit
-                    }
-                },
-                onBackPressed = { viewModel.navigateBack() },
-                onHomePressed = { viewModel.selectNavSection(TvNavSection.HOME) },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(16.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            // Left Floating Frosted Glass Sidebar Rail
+            TvSidebarRail(
+                selectedSection = uiState.selectedSection,
+                installedCount = uiState.installedApps.size,
+                pinnedCount = uiState.pinnedApps.size,
+                onSelectSection = viewModel::selectNavSection
             )
+
+            // Right Aligned Content Area: Top Glass Header Bar + Active Screen
+            Column(modifier = Modifier.weight(1f)) {
+                TvTopGlassHeaderBar(
+                    sectionTitle = uiState.selectedSection.title,
+                    installedAppsCount = uiState.installedApps.size,
+                    statusNotice = uiState.statusNotice,
+                    onRefreshApps = viewModel::refreshInstalledApps,
+                    onOpenSystemSettings = viewModel::openSystemSettings
+                )
+
+                Box(modifier = Modifier.weight(1f)) {
+                    TvLauncherSectionContent(
+                        uiState = uiState,
+                        viewModel = viewModel
+                    )
+                }
+            }
         }
+
+        // Unobtrusive Collapsible Glass D-Pad Remote Control Dock
+        TvRemoteSimulatorDock(
+            isVisible = uiState.userSettings.showRemoteSimulator,
+            onToggleVisibility = {
+                viewModel.setShowRemoteSimulator(!uiState.userSettings.showRemoteSimulator)
+            },
+            onOkPressed = {
+                when (uiState.selectedSection) {
+                    TvNavSection.AI_ASSISTANT -> viewModel.sendAiPrompt(null)
+                    else -> uiState.focusedApp?.let { viewModel.launchApp(it) }
+                }
+            },
+            onBackPressed = { viewModel.navigateBack() },
+            onHomePressed = { viewModel.selectNavSection(TvNavSection.APPS) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+        )
     }
 }
 
 @Composable
-private fun TvSectionContent(
+private fun TvLauncherSectionContent(
     uiState: NovaTvUiState,
     viewModel: NovaTvViewModel
 ) {
     when (uiState.selectedSection) {
-        TvNavSection.HOME -> {
-            TvHomeBrowseScreen(
+        TvNavSection.APPS -> {
+            TvAppsLauncherHomeScreen(
                 uiState = uiState,
-                onSelectHeroIndex = viewModel::updateFeaturedHeroIndex,
-                onStepHero = viewModel::stepFeaturedHero,
-                onMediaFocused = viewModel::onMediaItemFocused,
-                onOpenDetails = viewModel::openMediaDetails,
-                onPlayMedia = { viewModel.playMedia(it, resumeFromSaved = true) },
-                onToggleWatchlist = { viewModel.toggleWatchlist(it.id) },
-                onPlayLiveChannel = viewModel::playLiveChannel
+                onLaunchApp = viewModel::launchApp,
+                onFocusApp = viewModel::onAppFocused,
+                onTogglePin = viewModel::togglePinApp,
+                onOpenAppInfo = viewModel::openAppInfo,
+                onRefreshApps = viewModel::refreshInstalledApps
             )
         }
 
-        TvNavSection.MOVIES -> {
-            TvSearchAndCatalogScreen(
+        TvNavSection.FAVORITES -> {
+            TvFavoritesAlignedScreen(
                 uiState = uiState,
-                isSearchMode = false,
-                onQueryChange = viewModel::updateSearchQuery,
-                onAppendChar = viewModel::appendSearchChar,
-                onBackspace = viewModel::backspaceSearchQuery,
-                onClearQuery = viewModel::clearSearchQuery,
-                onSelectCategory = viewModel::selectCategoryFilter,
-                onOpenDetails = viewModel::openMediaDetails,
-                onMediaFocused = viewModel::onMediaItemFocused
+                onLaunchApp = viewModel::launchApp,
+                onFocusApp = viewModel::onAppFocused,
+                onTogglePin = viewModel::togglePinApp,
+                onMovePinned = viewModel::movePinnedApp,
+                onBrowseAllApps = { viewModel.selectNavSection(TvNavSection.APPS) }
             )
         }
 
-        TvNavSection.LIVE_TV -> {
-            TvLiveChannelsScreen(
+        TvNavSection.AI_ASSISTANT -> {
+            TvGeminiAssistantScreen(
                 uiState = uiState,
-                onSelectChannel = viewModel::selectLiveChannelPreview,
-                onPlayChannel = viewModel::playLiveChannel
-            )
-        }
-
-        TvNavSection.WATCHLIST -> {
-            TvWatchlistScreen(
-                uiState = uiState,
-                onOpenDetails = viewModel::openMediaDetails,
-                onPlayMedia = { viewModel.playMedia(it, resumeFromSaved = true) },
-                onMediaFocused = viewModel::onMediaItemFocused,
-                onBrowseHome = { viewModel.selectNavSection(TvNavSection.HOME) }
+                onInputChange = viewModel::updateAiInputQuery,
+                onSendPrompt = viewModel::sendAiPrompt,
+                onClearChat = viewModel::clearAiChat
             )
         }
 
         TvNavSection.SEARCH -> {
-            TvSearchAndCatalogScreen(
+            TvSearchAppsScreen(
                 uiState = uiState,
-                isSearchMode = true,
                 onQueryChange = viewModel::updateSearchQuery,
                 onAppendChar = viewModel::appendSearchChar,
                 onBackspace = viewModel::backspaceSearchQuery,
                 onClearQuery = viewModel::clearSearchQuery,
-                onSelectCategory = viewModel::selectCategoryFilter,
-                onOpenDetails = viewModel::openMediaDetails,
-                onMediaFocused = viewModel::onMediaItemFocused
+                onLaunchApp = viewModel::launchApp,
+                onFocusApp = viewModel::onAppFocused,
+                onTogglePin = viewModel::togglePinApp
             )
         }
 
         TvNavSection.SETTINGS -> {
-            TvSettingsScreen(
+            TvLauncherSettingsScreen(
                 uiState = uiState,
-                onToggleRemoteSimulator = viewModel::setShowRemoteSimulator,
+                onSelectGridColumns = viewModel::setGridColumns,
+                onToggleSortAlphabetical = viewModel::setSortAlphabetical,
+                onToggleShowLabels = viewModel::setShowAppLabels,
+                onSelectBackdropTheme = viewModel::setBackdropThemeIndex,
                 onToggleAmbientGlow = viewModel::setAmbientGlow,
-                onSelectQuality = viewModel::setPreferredQuality,
-                onSelectAudioMode = viewModel::setAudioOutputMode
+                onToggleRemoteSimulator = viewModel::setShowRemoteSimulator,
+                onOpenSystemSettings = viewModel::openSystemSettings
             )
         }
     }
